@@ -1,1 +1,22 @@
-const C='balance-demo-v2-icon';const A=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png'];self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(A)).then(()=>self.skipWaiting())));self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('balance-demo-')&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).origin===self.location.origin)e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));});
+const prefix = 'balance-v3-' + self.registration.scope;
+const cacheName = prefix + '-2';
+const shell = ['./', './index.html', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(shell)));
+});
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(
+    keys.filter(key => key.startsWith(prefix) && key !== cacheName).map(key => caches.delete(key))
+  )));
+});
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+  const urls = shell.map(path => new URL(path, self.registration.scope).href);
+  const url = new URL(event.request.url);
+  if (event.request.mode === 'navigate') url.search = '';
+  if (!urls.includes(url.href)) return;
+  event.respondWith(caches.open(cacheName).then(async cache =>
+    await cache.match(url.href) || fetch(event.request)
+  ));
+});
